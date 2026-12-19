@@ -1,0 +1,27 @@
+{
+  "name": "danny-expense",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "node scripts/serve.mjs docs",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:all": "vitest run && playwright test",
+    "icons": "node scripts/make-icons.mjs",
+    "size": "node scripts/size.mjs"
+  },
+  "dependencies": {
+    "idb": "^8.0.4",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@preact/preset-vite": "^2.10.6",
+    "fake-indexeddb": "^6.2.9",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "danny-expense",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/serve.mjs", "docs", "4173"],
+      "port": 4173
+    }
+  ]
+}
