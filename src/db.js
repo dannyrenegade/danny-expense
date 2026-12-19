@@ -57,6 +57,14 @@ export const get = async (store, id) => (await getDB()).get(store, id);
 export const put = async (store, rec) => (await getDB()).put(store, rec);
 export const del = async (store, id) => (await getDB()).delete(store, id);
 
+// Saves several records at once: all of them or none.
+export async function putMany(store, recs) {
+  const db = await getDB();
+  const tx = db.transaction(store, 'readwrite');
+  for (const r of recs) tx.objectStore(store).put(r);
+  await tx.done;
+}
+
 export async function expensesBetween(from, to) {
   return (await getDB()).getAllFromIndex('expenses', 'date', IDBKeyRange.bound(from, to));
 }

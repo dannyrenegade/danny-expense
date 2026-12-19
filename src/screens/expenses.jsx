@@ -3,12 +3,92 @@ import * as db from '../db.js';
 import { useData, categoryName } from '../data.jsx';
 import {
   parseAmount, groupDigits, todayISO, thisMonth, expensesInMonth, dayLabel, formatPKR,
-  totalsByCategory, dailyAverage, monthLabel,
+  totalsByCategory, dailyAverage, monthLabel, planDayEntries,
 } from '../logic.js';
-import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, MonthSwitcher, ask, toast, Icon } from '../ui.jsx';
+import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, MonthSwitcher, Segmented, ask, toast, Icon } from '../ui.jsx';
 import { href } from '../router.js';
 
+const MODES = [{ id: 'one', label: 'One expense' }, { id: 'day', label: 'Whole day' }];
+
+// Add sheet: a single expense, or a whole day's spending split by category.
 export function ExpenseSheet({ expense, onClose }) {
+  const { meta } = useData();
+  const [mode, setMode] = useState(meta.addMode === 'day' ? 'day' : 'one');
+  if (expense) return <OneExpense expense={expense} onClose={onClose} />;
+  const pick = (m) => { setMode(m); db.setMeta('addMode', m); };
+  const tabs = <Segmented label="How to add" options={MODES} value={mode} onChange={pick} />;
+  return mode === 'day' ? <DayExpenses tabs={tabs} onClose={onClose} /> : <OneExpense tabs={tabs} onClose={onClose} />;
+}
+
+function DayExpenses({ tabs, onClose }) {
+  const { categories, reload } = useData();
+  const cats = categories.filter((c) => c.id !== 'unsorted');
+  const [date, setDate] = useState(todayISO());
+  const [total, setTotal] = useState('');
+  const [amounts, setAmounts] = useState({});
+  const [notes, setNotes] = useState({});
+  const [error, setError] = useState(null);
+
+  const divided = cats.reduce((s, c) => s + (parseAmount(amounts[c.id]) || 0), 0);
+  const t = parseAmount(total);
+  const left = t ? t - divided : 0;
+
+  async function save(e) {
+    e.preventDefault();
+    const plan = planDayEntries({
+      date, total, makeId: db.uid,
+      parts: cats.map((c) => ({ categoryId: c.id, amount: amounts[c.id], note: notes[c.id] })),
+    });
+    if (!plan.ok) return setError(plan.error);
+    await db.putMany('expenses', plan.records);
+    await reload();
+    toast(`Added ${formatPKR(plan.total)} for ${dayLabel(date).toLowerCase()} · ${plan.records.length} ${plan.records.length === 1 ? 'entry' : 'entries'}`);
+    onClose();
+  }
+
+  const setAmount = (id, v) => { setAmounts({ ...amounts, [id]: v }); setError(null); };
+
+  return (
+    <Sheet title="Add expense" onClose={onClose}>
+      {tabs}
+      <form onSubmit={save} novalidate class="day-form">
+        <div class="row-2">
+          <Field label="Date" id="day-date">
+            <input id="day-date" type="date" value={date} max={todayISO()} onInput={(e) => setDate(e.currentTarget.value)} />
+          </Field>
+          <Field label="Total (optional)" id="day-total">
+            <AmountInput id="day-total" compact autoFocus label="Total spent this day" value={total} onValue={(v) => { setTotal(v); setError(null); }} />
+          </Field>
+        </div>
+        <div class="day-sum" data-testid="day-sum">
+          <span>Divided <b class="num">{formatPKR(divided)}</b></span>
+          {t ? (
+            left >= 0
+              ? <span>{left > 0 ? <>Left <b class="num">{formatPKR(left)}</b> → saved as Unsorted</> : 'All divided'}</span>
+              : <span class="neg-text">Over the total by <b class="num">{formatPKR(-left)}</b></span>
+          ) : null}
+        </div>
+        <p class="hint">Enter what went to each category. Leave the rest blank.</p>
+        <div class="day-list" role="group" aria-label="Split by category">
+          {cats.map((c) => (
+            <div class="day-row" key={c.id}>
+              <label for={'day-' + c.id} class="day-cat">{c.name}</label>
+              <AmountInput id={'day-' + c.id} compact label={c.name + ' amount'} value={amounts[c.id] || ''} onValue={(v) => setAmount(c.id, v)} />
+              {parseAmount(amounts[c.id]) && (
+                <input class="day-note" type="text" aria-label={c.name + ' note'} placeholder="Note (optional)" maxLength={200}
+                  value={notes[c.id] || ''} onInput={(e) => setNotes({ ...notes, [c.id]: e.currentTarget.value })} />
+              )}
+            </div>
+          ))}
+        </div>
+        {error && <p class="error" role="alert">{error}</p>}
+        <SaveBar label={`Save ${formatPKR(divided + Math.max(left, 0))}`} />
+      </form>
+    </Sheet>
+  );
+}
+
+function OneExpense({ expense, onClose, tabs }) {
   const { categories, meta, reload } = useData();
   const fallbackCat = categories.find((c) => c.id === meta.lastCategory)
     ? meta.lastCategory
@@ -42,6 +122,7 @@ export function ExpenseSheet({ expense, onClose }) {
 
   return (
     <Sheet title={expense ? 'Edit expense' : 'Add expense'} onClose={onClose}>
+      {tabs}
       <form onSubmit={save} novalidate>
         <Field label="Amount" id="exp-amount" error={error}>
           <AmountInput id="exp-amount" value={amount} onValue={(v) => { setAmount(v); setError(null); }} autoFocus={!expense} />

@@ -204,3 +204,45 @@ describe('savings sources', () => {
     expect(sourceTotals(s)).toEqual({ total: 175000, byType: { bank: 125000, crypto: 50000, cash: 0 } });
   });
 });
+
+describe('planDayEntries', async () => {
+  const { planDayEntries } = await import('../../src/logic.js');
+  let i = 0;
+  const makeId = () => 'id' + ++i;
+  const date = '2026-12-19';
+
+  it('makes one expense per filled category and skips blanks', () => {
+    const r = planDayEntries({ date, parts: [
+      { categoryId: 'food', amount: '500', note: ' lunch ' },
+      { categoryId: 'travel', amount: '1,000' },
+      { categoryId: 'bills', amount: '' },
+    ], makeId });
+    expect(r.ok).toBe(true);
+    expect(r.records.map((x) => [x.categoryId, x.amount, x.note, x.date])).toEqual([
+      ['food', 500, 'lunch', date], ['travel', 1000, '', date],
+    ]);
+    expect(r.total).toBe(1500);
+    expect(r.leftover).toBe(0);
+  });
+
+  it('saves the undivided rest of a total as Unsorted', () => {
+    const r = planDayEntries({ date, total: '2,000', parts: [{ categoryId: 'food', amount: '500' }], makeId });
+    expect(r.ok).toBe(true);
+    expect(r.leftover).toBe(1500);
+    expect(r.records[1]).toMatchObject({ categoryId: 'unsorted', amount: 1500 });
+    expect(r.total).toBe(2000);
+  });
+
+  it('a total with nothing divided becomes one Unsorted expense', () => {
+    const r = planDayEntries({ date, total: '800', parts: [], makeId });
+    expect(r.records).toHaveLength(1);
+    expect(r.records[0]).toMatchObject({ categoryId: 'unsorted', amount: 800 });
+  });
+
+  it('refuses parts larger than the total, nothing at all, and bad input', () => {
+    expect(planDayEntries({ date, total: '100', parts: [{ categoryId: 'food', amount: '500' }], makeId }).ok).toBe(false);
+    expect(planDayEntries({ date, parts: [{ categoryId: 'food', amount: '' }], makeId }).error).toMatch(/at least one/);
+    expect(planDayEntries({ date, parts: [{ categoryId: 'food', amount: '12.5' }], makeId }).ok).toBe(false);
+    expect(planDayEntries({ date: '2026-13-40', parts: [{ categoryId: 'food', amount: '5' }], makeId }).ok).toBe(false);
+  });
+});

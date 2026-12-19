@@ -11,7 +11,7 @@ A personal finance app for my iPhone that runs fully offline. It tracks savings 
 | Section | What it does |
 |---|---|
 | **Home** | This month's spending against income, budget alerts, amount owed to you, total savings, today's expenses, and a big **+** button to log an expense quickly. |
-| **Expenses** | Expenses by month and day, with totals, daily average and a category filter. Tap an entry to edit or delete it. |
+| **Expenses** | Expenses by month and day, with totals, daily average and a category filter. Tap an entry to edit or delete it. In Add, the **Whole day** tab splits one day across categories (Food 500, Transport 1,000…); if you enter a total, whatever is not divided is saved as Unsorted. |
 | **Lent** | Who owes you and how much. Each loan shows given / returned / still owed and Open or Settled. Partial repayments are supported. |
 | **Savings** | Bank accounts, crypto, cash and goals, each with a value in PKR. Shows the total and a total per type. Updating a value keeps a history with a small chart. |
 | **More → Sort with AI** | Export expenses with instructions for any AI chat, then import its reply: it sorts **Unsorted** entries, splits mixed ones, adds spending you pasted as plain text, and says where you overspend. You see every change before it is applied, and you can undo it. |

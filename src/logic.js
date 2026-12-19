@@ -187,3 +187,31 @@ export function sourceTotals(sources) {
 }
 
 export const sourceTypeLabel = (id) => (SOURCE_TYPES.find((t) => t.id === id) || { label: id }).label;
+
+// "Whole day" entry: one day's spending split across categories.
+// parts: [{ categoryId, amount (text or number), note }]. total is optional:
+// when given, whatever is not divided is saved as Unsorted so nothing is lost.
+export function planDayEntries({ date, total, parts, unsortedId = 'unsorted', makeId }) {
+  if (!isValidDate(date)) return { ok: false, error: 'Pick a valid date.' };
+  const rows = [];
+  for (const p of parts) {
+    if (p.amount === '' || p.amount === null || p.amount === undefined) continue;
+    const n = parseAmount(p.amount);
+    if (!n) return { ok: false, error: 'Amounts must be whole rupees.' };
+    rows.push({ categoryId: p.categoryId, amount: n, note: (p.note || '').trim() });
+  }
+  let t = null;
+  if (total !== '' && total !== null && total !== undefined) {
+    t = parseAmount(total);
+    if (!t) return { ok: false, error: 'Total must be whole rupees.' };
+  }
+  const divided = rows.reduce((s, r) => s + r.amount, 0);
+  if (t !== null && divided > t) {
+    return { ok: false, error: `You divided ${formatPKR(divided)}, which is more than the total ${formatPKR(t)}.` };
+  }
+  const leftover = t === null ? 0 : t - divided;
+  if (leftover > 0) rows.push({ categoryId: unsortedId, amount: leftover, note: 'Rest of the day, not divided' });
+  if (!rows.length) return { ok: false, error: 'Enter at least one amount.' };
+  const records = rows.map((r) => ({ id: makeId(), amount: r.amount, categoryId: r.categoryId, note: r.note, date }));
+  return { ok: true, records, divided, leftover, total: divided + leftover };
+}

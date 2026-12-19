@@ -163,3 +163,34 @@ test('savings sources: totals per type and value history', async ({ page }) => {
   await page.getByRole('link', { name: 'Back' }).click();
   await expect(page.getByTestId('savings-total')).toHaveText('Rs 385,000');
 });
+
+test('Whole day: split one day across categories, rest goes to Unsorted', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add expense' });
+  await sheet.getByRole('radio', { name: 'Whole day' }).click();
+  await expect(sheet.getByLabel('Total spent this day')).toBeFocused();
+  await page.keyboard.type('2000');
+  await sheet.getByLabel('Food amount').fill('500');
+  await sheet.getByLabel('Food note').fill('lunch');
+  await sheet.getByLabel('Transport amount').fill('1000');
+  await expect(sheet.getByTestId('day-sum')).toContainText('Left Rs 500');
+
+  // Over the total is refused.
+  await sheet.getByLabel('Fuel amount').fill('900');
+  await expect(sheet.getByTestId('day-sum')).toContainText('Over the total by Rs 400');
+  await sheet.getByRole('button', { name: /^Save/ }).click();
+  await expect(sheet.getByRole('alert')).toContainText('more than the total');
+  await sheet.getByLabel('Fuel amount').fill('');
+
+  await sheet.getByRole('button', { name: 'Save Rs 2,000' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('month-spent')).toHaveText('Rs 2,000');
+  await tab(page, 'Expenses').click();
+  await expect(page.getByRole('button', { name: /Food\s*lunch\s*Rs 500/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Transport\s*Rs 1,000/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Unsorted\s*Rest of the day, not divided\s*Rs 500/ })).toBeVisible();
+
+  // The sheet remembers the Whole day tab next time.
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Whole day' })).toHaveAttribute('aria-checked', 'true');
+});

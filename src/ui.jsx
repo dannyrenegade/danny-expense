@@ -94,9 +94,9 @@ export function Field({ label, hint, error, children, id }) {
 }
 
 // Text field with the numeric keypad that groups digits as you type: 12,500
-export function AmountInput({ id, value, onValue, autoFocus, label = 'Amount', placeholder = '0' }) {
+export function AmountInput({ id, value, onValue, autoFocus, label = 'Amount', placeholder = '0', compact }) {
   return (
-    <div class="amount-wrap">
+    <div class={'amount-wrap' + (compact ? ' compact' : '')}>
       <span class="amount-prefix" aria-hidden="true">Rs</span>
       <input
         id={id}

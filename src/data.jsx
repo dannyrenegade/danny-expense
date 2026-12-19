@@ -32,6 +32,7 @@ export function DataProvider({ children }) {
     const meta = {
       lastBackup: await db.getMeta('lastBackup'),
       lastCategory: await db.getMeta('lastCategory'),
+      addMode: await db.getMeta('addMode'),
       lastIncomeSource: await db.getMeta('lastIncomeSource'),
       aiReview: await db.getMeta('aiReview'),
       aiUndo: await db.getMeta('aiUndo'),
