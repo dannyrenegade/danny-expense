@@ -246,3 +246,25 @@ describe('planDayEntries', async () => {
     expect(planDayEntries({ date: '2026-13-40', parts: [{ categoryId: 'food', amount: '5' }], makeId }).ok).toBe(false);
   });
 });
+
+describe('totalAssets', async () => {
+  const { totalAssets } = await import('../../src/logic.js');
+  it('adds savings in hand and money still owed, keeping them apart', () => {
+    const sources = [
+      { id: 'a', type: 'bank', value: 50000 }, { id: 'b', type: 'cash', value: 3000 }, { id: 'c', type: 'bank', value: 7000 },
+    ];
+    const loans = [
+      { id: 'l1', person: 'Ali', amount: 10000 }, { id: 'l2', person: 'ali ', amount: 2000 }, { id: 'l3', person: 'Sara', amount: 5000 },
+    ];
+    const repayments = [{ loanId: 'l1', amount: 4000 }, { loanId: 'l3', amount: 5000 }];
+    const r = totalAssets(sources, loans, repayments);
+    expect(r.inHand).toBe(60000);
+    expect(r.owed).toBe(8000);
+    expect(r.total).toBe(68000);
+    expect(r.types.map((t) => [t.id, t.value])).toEqual([['bank', 57000], ['cash', 3000]]);
+    expect(r.people.map((p) => [p.person, p.owed])).toEqual([['Ali', 8000]]); // Sara settled: not listed
+  });
+  it('is all zero with no data', () => {
+    expect(totalAssets([], [], [])).toMatchObject({ inHand: 0, owed: 0, total: 0, types: [], people: [] });
+  });
+});

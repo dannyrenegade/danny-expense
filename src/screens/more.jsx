@@ -22,6 +22,7 @@ export function More() {
   const age = backupAge(meta.lastBackup);
   const items = [
     ['/ai', 'ai', 'Sort with AI', unsorted ? `${unsorted} unsorted ${unsorted === 1 ? 'expense' : 'expenses'}` : 'Export for AI, import its changes', unsorted > 0],
+    ['/assets', 'savings', 'Total assets', 'Savings in hand + money owed to you'],
     ['/insights', 'chart', 'Insights', 'Where your money goes'],
     ['/income', 'income', 'Income', 'Salary and what is left each month'],
     ['/budgets', 'budget', 'Budgets', 'Monthly limits per category'],

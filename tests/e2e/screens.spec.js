@@ -103,6 +103,7 @@ const SCREENS = [
   ['12-backup', '#/backup'],
   ['13-about', '#/about'],
   ['14-sort-with-ai', '#/ai'],
+  ['15-total-assets', '#/assets'],
 ];
 
 for (const scheme of ['light', 'dark']) {

@@ -70,3 +70,19 @@ describe('upgrading a v1 database', () => {
     expect(await db.undoAiPlan()).toBe(false);
   });
 });
+
+describe('addIncome', () => {
+  it('records income and adds it to the picked savings source with a history point', async () => {
+    const db = await import('../../src/db.js');
+    await db.put('sources', { id: 'acc', name: 'Meezan', type: 'bank', platform: '', value: 1000, note: '', updatedOn: '2026-12-01' });
+    await db.addIncome({ id: 'i1', amount: 50000, month: '2026-12', source: 'Salary', note: '' }, 'acc', '2026-12-20');
+    expect((await db.get('sources', 'acc')).value).toBe(51000);
+    expect((await db.get('sources', 'acc')).updatedOn).toBe('2026-12-20');
+    const hist = (await db.all('sourceHistory')).filter((h) => h.sourceId === 'acc');
+    expect(hist.at(-1)).toMatchObject({ value: 51000, date: '2026-12-20', note: '+50000 income (Salary)' });
+    expect(await db.get('income', 'i1')).toBeTruthy();
+    // Without a source only the income is saved.
+    await db.addIncome({ id: 'i2', amount: 700, month: '2026-12', source: '', note: '' }, null, '2026-12-20');
+    expect((await db.get('sources', 'acc')).value).toBe(51000);
+  });
+});

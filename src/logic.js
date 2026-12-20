@@ -215,3 +215,13 @@ export function planDayEntries({ date, total, parts, unsortedId = 'unsorted', ma
   const records = rows.map((r) => ({ id: makeId(), amount: r.amount, categoryId: r.categoryId, note: r.note, date }));
   return { ok: true, records, divided, leftover, total: divided + leftover };
 }
+
+// Everything you own: money in hand (savings sources) plus money others still owe you.
+// Owed money is kept apart from savings: it is yours, but not in your hand yet.
+export function totalAssets(sources, loans, repayments) {
+  const s = sourceTotals(sources);
+  const people = personTotals(loans, repayments).filter((p) => p.owed > 0);
+  const owed = people.reduce((t, p) => t + p.owed, 0);
+  const types = SOURCE_TYPES.map((t) => ({ ...t, value: s.byType[t.id] || 0 })).filter((t) => t.value > 0);
+  return { inHand: s.total, owed, total: s.total + owed, types, people };
+}

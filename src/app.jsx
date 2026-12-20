@@ -11,6 +11,7 @@ import { Income } from './screens/income.jsx';
 import { Budgets, Categories } from './screens/categories.jsx';
 import { Insights } from './screens/insights.jsx';
 import { SortWithAi } from './screens/ai.jsx';
+import { Assets } from './screens/assets.jsx';
 
 const TABS = [
   ['/', 'home', 'Home'],
@@ -32,6 +33,7 @@ function pick(route) {
     case 'categories': return [<Categories />, '/more'];
     case 'insights': return [<Insights />, '/more'];
     case 'ai': return [<SortWithAi />, '/more'];
+    case 'assets': return [<Assets />, '/'];
     case 'backup': return [<Backup />, '/more'];
     case 'about': return [<About />, '/more'];
     case 'more': return [<More />, '/more'];

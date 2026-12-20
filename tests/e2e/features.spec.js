@@ -194,3 +194,58 @@ test('Whole day: split one day across categories, rest goes to Unsorted', async 
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Whole day' })).toHaveAttribute('aria-checked', 'true');
 });
+
+test('Total assets = savings in hand + owed to you; income can go straight into savings', async ({ page }) => {
+  await tab(page, 'Savings').click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const s = page.getByRole('dialog', { name: 'Add savings source' });
+  await s.getByLabel('Name').fill('Meezan');
+  await s.getByLabel('Current value').fill('20000');
+  await s.getByRole('button', { name: 'Save' }).click();
+  await expect(s).toBeHidden();
+
+  await tab(page, 'Lent').click();
+  await page.getByRole('button', { name: 'Lend' }).click();
+  const lend = page.getByRole('dialog', { name: 'Lend money' });
+  await lend.getByLabel('Person').fill('Ali');
+  await lend.getByLabel('Amount').fill('5000');
+  await lend.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('person-owed')).toHaveText('Rs 5,000');
+
+  // Lending does not change Savings; Total assets counts both.
+  await tab(page, 'Savings').click();
+  await expect(page.getByTestId('savings-total')).toHaveText('Rs 20,000');
+  await tab(page, 'Home').click();
+  await expect(page.getByTestId('assets-tile')).toContainText('Rs 25,000');
+  await page.getByTestId('assets-tile').click();
+  await expect(page.getByTestId('assets-total')).toHaveText('Rs 25,000');
+  await expect(page.getByRole('link', { name: /Bank account\s*Rs 20,000/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ali\s*Rs 5,000/ })).toBeVisible();
+
+  // Income added into Meezan raises Savings and Total assets.
+  await tab(page, 'More').click();
+  await page.getByRole('link', { name: /Income/ }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const inc = page.getByRole('dialog', { name: 'Add income' });
+  await inc.getByLabel('Amount').fill('50000');
+  await expect(inc.getByRole('radio', { name: 'Meezan' })).toHaveAttribute('aria-checked', 'true');
+  await inc.getByRole('button', { name: 'Save' }).click();
+  await expect(inc).toBeHidden();
+  await tab(page, 'Savings').click();
+  await expect(page.getByTestId('savings-total')).toHaveText('Rs 70,000');
+  await page.getByRole('link', { name: /Meezan/ }).click();
+  await expect(page.getByText('+50000 income (Salary)')).toBeVisible();
+  await tab(page, 'Home').click();
+  await expect(page.getByTestId('assets-tile')).toContainText('Rs 75,000');
+
+  // "Don't add" leaves Savings alone, and is remembered.
+  await tab(page, 'More').click();
+  await page.getByRole('link', { name: /Income/ }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await inc.getByLabel('Amount').fill('1000');
+  await inc.getByRole('radio', { name: "Don't add" }).click();
+  await inc.getByRole('button', { name: 'Save' }).click();
+  await expect(inc).toBeHidden();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(inc.getByRole('radio', { name: "Don't add" })).toHaveAttribute('aria-checked', 'true');
+});

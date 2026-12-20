@@ -10,10 +10,10 @@ A personal finance app for my iPhone that runs fully offline. It tracks savings 
 
 | Section | What it does |
 |---|---|
-| **Home** | This month's spending against income, budget alerts, amount owed to you, total savings, today's expenses, and a big **+** button to log an expense quickly. |
+| **Home** | This month's spending against income, budget alerts, **Total assets** (savings in hand + money owed to you; tap it for the breakdown), amount owed to you, total savings, today's expenses, and a big **+** button to log an expense quickly. |
 | **Expenses** | Expenses by month and day, with totals, daily average and a category filter. Tap an entry to edit or delete it. In Add, the **Whole day** tab splits one day across categories (Food 500, Transport 1,000…); if you enter a total, whatever is not divided is saved as Unsorted. |
 | **Lent** | Who owes you and how much. Each loan shows given / returned / still owed and Open or Settled. Partial repayments are supported. |
-| **Savings** | Bank accounts, crypto, cash and goals, each with a value in PKR. Shows the total and a total per type. Updating a value keeps a history with a small chart. |
+| **Savings** | Bank accounts, crypto, cash and goals, each with a value in PKR. Shows the total and a total per type. Updating a value keeps a history with a small chart. Money you lend is not counted here, only in Total assets. When you add income (More → Income), pick a savings account and the amount is added to it. |
 | **More → Sort with AI** | Export expenses with instructions for any AI chat, then import its reply: it sorts **Unsorted** entries, splits mixed ones, adds spending you pasted as plain text, and says where you overspend. You see every change before it is applied, and you can undo it. |
 | **More → Income** | Income per month. Income − expenses = what is left. |
 | **More → Budgets** | A monthly limit per category. Warns at 80% and when you go over. |

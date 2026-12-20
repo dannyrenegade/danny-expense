@@ -88,6 +88,22 @@ export async function saveSource(source, prevValue, historyNote = '') {
   await tx.done;
 }
 
+// Records income and, when a savings source is picked, adds it to that source's value
+// with a history point, all in one transaction.
+export async function addIncome(rec, sourceId, date) {
+  const db = await getDB();
+  const tx = db.transaction(['income', 'sources', 'sourceHistory'], 'readwrite');
+  tx.objectStore('income').put(rec);
+  if (sourceId) {
+    const src = await tx.objectStore('sources').get(sourceId);
+    if (!src) throw new Error('Savings source not found');
+    const value = src.value + rec.amount;
+    tx.objectStore('sources').put({ ...src, value, updatedOn: date });
+    tx.objectStore('sourceHistory').put({ id: uid(), sourceId, value, date, note: `+${rec.amount} income${rec.source ? ' (' + rec.source + ')' : ''}` });
+  }
+  await tx.done;
+}
+
 export async function deleteWithChildren(store, id, childStore, indexName) {
   const db = await getDB();
   const tx = db.transaction([store, childStore], 'readwrite');

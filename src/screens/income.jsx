@@ -1,12 +1,15 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { useData } from '../data.jsx';
-import { parseAmount, groupDigits, thisMonth, formatPKR, monthlyRemaining, monthsWithActivity, monthLabel, isValidMonth } from '../logic.js';
+import { parseAmount, groupDigits, thisMonth, todayISO, formatPKR, monthlyRemaining, monthsWithActivity, monthLabel, isValidMonth } from '../logic.js';
 import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, Bar, ask, toast, Icon } from '../ui.jsx';
 import { href } from '../router.js';
 
 function IncomeSheet({ entry, month, onClose }) {
-  const { income, meta, reload } = useData();
+  const { income, sources: accounts, meta, reload } = useData();
+  const [into, setInto] = useState(
+    meta.lastIncomeInto === '' ? null // last time: "Don't add"
+      : accounts.some((a) => a.id === meta.lastIncomeInto) ? meta.lastIncomeInto : (accounts[0]?.id || null));
   const [amount, setAmount] = useState(entry ? groupDigits(entry.amount) : '');
   const [m, setM] = useState(entry?.month || month || thisMonth());
   const [source, setSource] = useState(entry?.source ?? (meta.lastIncomeSource || 'Salary'));
@@ -21,10 +24,14 @@ function IncomeSheet({ entry, month, onClose }) {
     if (!n) errs.amount = 'Enter the amount in whole rupees.';
     if (!isValidMonth(m)) errs.month = 'Pick a month.';
     if (Object.keys(errs).length) return setError(errs);
-    await db.put('income', { id: entry?.id || db.uid(), amount: n, month: m, source: source.trim(), note: note.trim() });
+    const rec = { id: entry?.id || db.uid(), amount: n, month: m, source: source.trim(), note: note.trim() };
+    const target = !entry && into ? accounts.find((a) => a.id === into) : null;
+    // Editing an income never touches savings again: change the account in Savings if needed.
+    await db.addIncome(rec, target?.id || null, todayISO());
     if (source.trim()) await db.setMeta('lastIncomeSource', source.trim());
+    if (!entry) await db.setMeta('lastIncomeInto', into || '');
     await reload();
-    toast(`${entry ? 'Updated' : 'Added'} ${formatPKR(n)} for ${monthLabel(m, true)}`);
+    toast(`${entry ? 'Updated' : 'Added'} ${formatPKR(n)} for ${monthLabel(m, true)}${target ? ` · added to ${target.name}` : ''}`);
     onClose();
   }
 
@@ -53,6 +60,18 @@ function IncomeSheet({ entry, month, onClose }) {
         <Field label="Note" id="inc-note">
           <input id="inc-note" type="text" value={note} placeholder="Optional" maxLength={120} onInput={(e) => setNote(e.currentTarget.value)} />
         </Field>
+        {!entry && accounts.length > 0 && (
+          <div class="field">
+            <span class="label">Add to savings</span>
+            <div class="chips" role="radiogroup" aria-label="Add to savings">
+              {accounts.map((a) => (
+                <button type="button" role="radio" aria-checked={into === a.id} class={'chip' + (into === a.id ? ' on' : '')} onClick={() => setInto(a.id)}>{a.name}</button>
+              ))}
+              <button type="button" role="radio" aria-checked={!into} class={'chip' + (!into ? ' on' : '')} onClick={() => setInto(null)}>Don't add</button>
+            </div>
+            <p class="hint">{into ? 'The amount is added to this account\'s value in Savings.' : 'Savings stays as it is.'}</p>
+          </div>
+        )}
         <SaveBar onDelete={entry ? remove : null} />
       </form>
     </Sheet>

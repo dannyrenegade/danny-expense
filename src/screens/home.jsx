@@ -70,13 +70,18 @@ export function Home() {
         </a>
       )}
 
+      <a class="tile wide" href={href('/assets')} data-testid="assets-tile">
+        <span class="label">Total assets</span>
+        <Money n={saved + owed} class="tile-value" />
+        <span class="tile-sub">Savings in hand + money owed to you <Icon name="next" size={16} /></span>
+      </a>
       <div class="tiles">
         <a class="tile" href={href('/lent')}>
           <span class="label">Owed to you</span>
           <Money n={owed} class="tile-value" />
         </a>
         <a class="tile" href={href('/savings')}>
-          <span class="label">Savings</span>
+          <span class="label">Savings (in hand)</span>
           <Money n={saved} class="tile-value" />
         </a>
       </div>
