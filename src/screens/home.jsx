@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useData } from '../data.jsx';
-import { thisMonth, todayISO, monthLabel, monthlyRemaining, budgetReport, totalOwed, sourceTotals, formatPKR } from '../logic.js';
+import { thisMonth, todayISO, monthLabel, monthlyRemaining, budgetReport, totalOwed, sourceTotals, cashAccounts, formatPKR } from '../logic.js';
 import { Money, Bar, Icon } from '../ui.jsx';
 import { href } from '../router.js';
 import { ExpenseSheet, ExpenseRow } from './expenses.jsx';
@@ -16,7 +16,7 @@ export function Home() {
   const unsorted = expenses.filter((e) => e.categoryId === 'unsorted');
   const alerts = budgetReport(categories, expenses, month).filter((b) => b.status !== 'ok');
   const owed = totalOwed(loans, repayments);
-  const saved = sourceTotals(sources).total;
+  const saved = sourceTotals(cashAccounts(sources)).total;
   const todays = expenses.filter((e) => e.date === today).sort((a, b) => (a.id < b.id ? 1 : -1));
   const todayTotal = todays.reduce((t, e) => t + e.amount, 0);
   const hasData = expenses.length + loans.length + sources.length + income.length > 0;
@@ -72,8 +72,8 @@ export function Home() {
 
       <a class="tile wide" href={href('/assets')} data-testid="assets-tile">
         <span class="label">Total assets</span>
-        <Money n={saved + owed} class="tile-value" />
-        <span class="tile-sub">Savings in hand + money owed to you <Icon name="next" size={16} /></span>
+        <Money n={sourceTotals(sources).total + owed} class="tile-value" />
+        <span class="tile-sub">{saved === sourceTotals(sources).total ? 'Savings in hand + money owed to you' : 'In hand + property + owed to you'} <Icon name="next" size={16} /></span>
       </a>
       <div class="tiles">
         <a class="tile" href={href('/lent')}>

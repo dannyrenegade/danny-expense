@@ -267,4 +267,21 @@ describe('totalAssets', async () => {
   it('is all zero with no data', () => {
     expect(totalAssets([], [], [])).toMatchObject({ inHand: 0, owed: 0, total: 0, types: [], people: [] });
   });
+  it('counts property in the total but not in hand', () => {
+    const sources = [
+      { id: 'a', type: 'bank', value: 40000 },
+      { id: 'h', type: 'property', name: 'Home', value: 9000000 },
+      { id: 'p', type: 'property', name: 'Plot', value: 3000000 },
+    ];
+    const r = totalAssets(sources, [{ id: 'l1', person: 'Ali', amount: 5000 }], []);
+    expect(r.inHand).toBe(40000);
+    expect(r.property).toBe(12000000);
+    expect(r.total).toBe(12045000);
+    expect(r.types.map((t) => t.id)).toEqual(['bank']);
+    expect(r.properties.map((p) => p.name)).toEqual(['Home', 'Plot']);
+  });
+  it('cashAccounts leaves property out of the pay-from and add-to lists', async () => {
+    const { cashAccounts } = await import('../../src/logic.js');
+    expect(cashAccounts([{ id: 'a', type: 'cash' }, { id: 'h', type: 'property' }]).map((x) => x.id)).toEqual(['a']);
+  });
 });

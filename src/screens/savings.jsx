@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { useData } from '../data.jsx';
-import { parseAmount, groupDigits, todayISO, formatPKR, sourceTotals, SOURCE_TYPES, sourceTypeLabel, daysSince, dayLabel } from '../logic.js';
+import { parseAmount, groupDigits, todayISO, formatPKR, sourceTotals, cashAccounts, SOURCE_TYPES, sourceTypeLabel, daysSince, dayLabel } from '../logic.js';
 import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, Bar, Segmented, ask, toast, Icon } from '../ui.jsx';
 import { href, go } from '../router.js';
 
@@ -14,12 +14,13 @@ function SourceSheet({ source, onClose }) {
   const [updatedOn, setUpdatedOn] = useState(todayISO());
   const [note, setNote] = useState(source?.note || '');
   const [error, setError] = useState({});
+  const isProperty = type === 'property';
 
   async function save(e) {
     e.preventDefault();
     const v = parseAmount(value, { allowZero: true });
     const errs = {};
-    if (!name.trim()) errs.name = 'Give it a name, e.g. "Salary account".';
+    if (!name.trim()) errs.name = isProperty ? 'Give it a name, e.g. "Home" or "Plot in Bahria".' : 'Give it a name, e.g. "Salary account".';
     if (v === null) errs.value = 'Enter the current value in whole rupees (0 is fine).';
     if (Object.keys(errs).length) return setError(errs);
     const changed = !source || source.value !== v;
@@ -49,13 +50,26 @@ function SourceSheet({ source, onClose }) {
         </Field>
         <div class="field">
           <span class="label">Type</span>
-          <Segmented label="Type" options={SOURCE_TYPES.map((t) => ({ ...t, label: t.label.replace(' account', '') }))} value={type} onChange={setType} />
+          <div class="chips" role="radiogroup" aria-label="Type">
+            {SOURCE_TYPES.map((t) => (
+              <button type="button" role="radio" aria-checked={t.id === type} class={'chip' + (t.id === type ? ' on' : '')} onClick={() => setType(t.id)}>
+                {t.label.replace(' account', '')}
+              </button>
+            ))}
+          </div>
+          {isProperty && <p class="hint">A house, flat or plot. It counts in Total assets, but income and spending never go in or out of it. Update its worth whenever you like.</p>}
         </div>
-        <Field label={type === 'crypto' ? 'Exchange or wallet' : type === 'bank' ? 'Bank' : 'Where'} id="src-platform">
-          <input id="src-platform" type="text" value={platform} placeholder={type === 'crypto' ? 'Binance, OKX, Trust Wallet…' : type === 'bank' ? 'Meezan Bank, HBL…' : 'Optional'} maxLength={60} onInput={(e) => setPlatform(e.currentTarget.value)} />
-        </Field>
-        <Field label="Current value (PKR)" id="src-value" error={error.value}>
-          <AmountInput id="src-value" value={value} onValue={setValue} label="Current value" />
+        {isProperty ? (
+          <Field label="Address" id="src-platform">
+            <textarea id="src-platform" rows={2} value={platform} placeholder="e.g. House 12, Street 4, DHA Phase 6, Lahore" maxLength={200} onInput={(e) => setPlatform(e.currentTarget.value)} />
+          </Field>
+        ) : (
+          <Field label={type === 'crypto' ? 'Exchange or wallet' : type === 'bank' ? 'Bank' : 'Where'} id="src-platform">
+            <input id="src-platform" type="text" value={platform} placeholder={type === 'crypto' ? 'Binance, OKX, Trust Wallet…' : type === 'bank' ? 'Meezan Bank, HBL…' : 'Optional'} maxLength={60} onInput={(e) => setPlatform(e.currentTarget.value)} />
+          </Field>
+        )}
+        <Field label={isProperty ? 'Worth today (PKR)' : 'Current value (PKR)'} id="src-value" error={error.value}>
+          <AmountInput id="src-value" value={value} onValue={setValue} label={isProperty ? 'Worth today' : 'Current value'} />
         </Field>
         <div class="row-2">
           <Field label="Value as of" id="src-date">
@@ -73,6 +87,7 @@ function SourceSheet({ source, onClose }) {
 
 function UpdateValueSheet({ source, onClose }) {
   const { reload } = useData();
+  const worth = source.type === 'property';
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(todayISO());
@@ -92,17 +107,17 @@ function UpdateValueSheet({ source, onClose }) {
   return (
     <Sheet title={`Update ${source.name}`} onClose={onClose}>
       <form onSubmit={save} novalidate>
-        <p class="muted">Last value: <Money n={source.value} /> on {dayLabel(source.updatedOn)}</p>
-        <Field label="New value (PKR)" id="upd-value" error={error}>
-          <AmountInput id="upd-value" value={value} onValue={(v) => { setValue(v); setError(null); }} autoFocus label="New value" placeholder={groupDigits(source.value)} />
+        <p class="muted">Last {worth ? 'worth' : 'value'}: <Money n={source.value} /> on {dayLabel(source.updatedOn)}</p>
+        <Field label={worth ? 'Worth today (PKR)' : 'New value (PKR)'} id="upd-value" error={error}>
+          <AmountInput id="upd-value" value={value} onValue={(v) => { setValue(v); setError(null); }} autoFocus label={worth ? 'Worth today' : 'New value'} placeholder={groupDigits(source.value)} />
         </Field>
         <Field label="As of" id="upd-date">
           <input id="upd-date" type="date" value={date} max={todayISO()} onInput={(e) => setDate(e.currentTarget.value || todayISO())} />
         </Field>
         <Field label="Note" id="upd-note">
-          <input id="upd-note" type="text" value={note} placeholder="e.g. bought 100 USDT" maxLength={200} onInput={(e) => setNote(e.currentTarget.value)} />
+          <input id="upd-note" type="text" value={note} placeholder={worth ? 'e.g. dealer estimate' : 'e.g. bought 100 USDT'} maxLength={200} onInput={(e) => setNote(e.currentTarget.value)} />
         </Field>
-        <SaveBar label="Update value" />
+        <SaveBar label={worth ? 'Update worth' : 'Update value'} />
       </form>
     </Sheet>
   );
@@ -119,6 +134,7 @@ export function Savings() {
   const { sources } = useData();
   const [adding, setAdding] = useState(false);
   const { total, byType } = sourceTotals(sources);
+  const blurb = 'Add your bank accounts, crypto exchanges, cash, goals and property. You type each value yourself.';
   const types = SOURCE_TYPES.filter((t) => sources.some((s) => s.type === t.id));
 
   return (
@@ -128,7 +144,10 @@ export function Savings() {
       <section class="card hero">
         <p class="label">Total savings</p>
         <p class="big" data-testid="savings-total"><Money n={total} /></p>
-        <p class="muted">Across {sources.length} {sources.length === 1 ? 'source' : 'sources'}</p>
+        <p class="muted">
+          Across {sources.length} {sources.length === 1 ? 'source' : 'sources'}
+          {byType.property > 0 && <> · in hand {formatPKR(sourceTotals(cashAccounts(sources)).total)}</>}
+        </p>
         {types.length > 1 && (
           <div class="breakdown">
             {types.map((t) => (
@@ -142,7 +161,7 @@ export function Savings() {
         )}
       </section>
       {sources.length === 0 && (
-        <Empty title="No savings sources yet">Add your bank accounts, crypto exchanges, cash and goals. You type each value yourself.</Empty>
+        <Empty title="No savings sources yet">{blurb}</Empty>
       )}
       {types.map((t) => (
         <section class="group" key={t.id}>
@@ -200,14 +219,15 @@ export function SourceDetail({ id }) {
 
   return (
     <>
-      <Header title={s.name} back={href('/savings')} sub={[sourceTypeLabel(s.type), s.platform].filter(Boolean).join(' · ')}
+      <Header title={s.name} back={href('/savings')} sub={s.type === 'property' ? sourceTypeLabel(s.type) : [sourceTypeLabel(s.type), s.platform].filter(Boolean).join(' · ')}
         action={<button class="btn small ghost" onClick={() => setSheet('edit')}>Edit</button>} />
       <section class="card hero">
-        <p class="label">Current value</p>
-        <p class="big"><Money n={s.value} /></p>
+        <p class="label">{s.type === 'property' ? 'Worth' : 'Current value'}</p>
+        <p class="big" data-testid="source-value"><Money n={s.value} /></p>
+        {s.type === 'property' && s.platform && <p class="address" data-testid="source-address"><Icon name="pin" size={16} /> {s.platform}</p>}
         <p class="muted">{staleness(s.updatedOn)}{s.note ? ' · ' + s.note : ''}</p>
         <Sparkline points={history} />
-        <button class="btn primary full" onClick={() => setSheet('update')}>Update value</button>
+        <button class="btn primary full" onClick={() => setSheet('update')}>{s.type === 'property' ? 'Update worth' : 'Update value'}</button>
       </section>
       {newestFirst.length > 0 && (
         <section class="group">

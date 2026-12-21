@@ -308,3 +308,49 @@ test('spending comes out of savings, and an overdraw is refused', async ({ page 
   await expect(page.getByText(/Spent: Food/)).toBeVisible();
   await expect(page.getByText(/Spent: today/)).toBeVisible();
 });
+
+test('property: address and worth, counted in Total assets but never paid from', async ({ page }) => {
+  await tab(page, 'Savings').click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const s = page.getByRole('dialog', { name: 'Add savings source' });
+  await s.getByLabel('Name').fill('Wallet');
+  await s.getByLabel('Current value').fill('10000');
+  await s.getByRole('button', { name: 'Save' }).click();
+  await expect(s).toBeHidden();
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await s.getByLabel('Name').fill('My house');
+  await s.getByRole('radio', { name: 'Property' }).click();
+  await s.getByLabel('Address').fill('House 12, Street 4, DHA Phase 6, Lahore');
+  await s.getByLabel('Worth today').fill('9000000');
+  await s.getByRole('button', { name: 'Save' }).click();
+  await expect(s).toBeHidden();
+  await expect(page.getByTestId('savings-total')).toHaveText('Rs 9,010,000');
+
+  // Update its worth; the history keeps the old one.
+  await page.getByRole('link', { name: /My house/ }).click();
+  await expect(page.getByTestId('source-address')).toHaveText(/House 12, Street 4, DHA Phase 6, Lahore/);
+  await page.getByRole('button', { name: 'Update worth' }).click();
+  const u = page.getByRole('dialog', { name: 'Update My house' });
+  await u.getByLabel('Worth today').fill('9500000');
+  await u.getByLabel('Note').fill('dealer estimate');
+  await u.getByRole('button', { name: 'Update worth' }).click();
+  await expect(u).toBeHidden();
+  await expect(page.getByTestId('source-value')).toHaveText('Rs 9,500,000');
+  await expect(page.getByText(/dealer estimate/)).toBeVisible();
+
+  // Home: Savings (in hand) leaves the house out; Total assets includes it.
+  await tab(page, 'Home').click();
+  await expect(page.getByRole('link', { name: /Savings \(in hand\)\s*Rs 10,000/ })).toBeVisible();
+  await expect(page.getByTestId('assets-tile')).toContainText('Rs 9,510,000');
+  await page.getByTestId('assets-tile').click();
+  await expect(page.getByTestId('assets-total')).toHaveText('Rs 9,510,000');
+  await expect(page.getByRole('link', { name: /My house\s*House 12.*Rs 9,500,000/ })).toBeVisible();
+
+  // You can't pay for lunch out of a house.
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add expense' });
+  await expect(sheet.getByRole('radio', { name: 'Wallet' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'My house' })).toHaveCount(0);
+});

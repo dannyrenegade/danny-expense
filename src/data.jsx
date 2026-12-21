@@ -2,6 +2,7 @@
 import { createContext } from 'preact';
 import { useContext, useEffect, useState, useCallback } from 'preact/hooks';
 import * as db from './db.js';
+import { cashAccounts } from './logic.js';
 
 const DEFAULT_CATEGORIES = ['Food', 'Groceries', 'Transport', 'Fuel', 'Bills', 'Shopping', 'Health', 'Family', 'Fun', 'Other'];
 
@@ -41,7 +42,7 @@ export function DataProvider({ children }) {
       aiReview: await db.getMeta('aiReview'),
       aiUndo: await db.getMeta('aiUndo'),
     };
-    setState({ ...data, meta });
+    setState({ ...data, meta, accounts: cashAccounts(data.sources) });
   }, []);
 
   useEffect(() => {

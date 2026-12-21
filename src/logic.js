@@ -6,8 +6,14 @@ export const SOURCE_TYPES = [
   { id: 'crypto', label: 'Crypto' },
   { id: 'cash', label: 'Cash' },
   { id: 'goal', label: 'Goal' },
+  { id: 'property', label: 'Property' },
   { id: 'other', label: 'Other' },
 ];
+
+// Property (a house, a plot) counts in Savings and Total assets, but it is not money in hand:
+// income, spending and loans never go in or out of it.
+export const isCash = (s) => s.type !== 'property';
+export const cashAccounts = (sources) => sources.filter(isCash);
 
 export function parseAmount(input, { allowZero = false } = {}) {
   if (input === null || input === undefined) return null;
@@ -222,6 +228,8 @@ export function totalAssets(sources, loans, repayments) {
   const s = sourceTotals(sources);
   const people = personTotals(loans, repayments).filter((p) => p.owed > 0);
   const owed = people.reduce((t, p) => t + p.owed, 0);
-  const types = SOURCE_TYPES.map((t) => ({ ...t, value: s.byType[t.id] || 0 })).filter((t) => t.value > 0);
-  return { inHand: s.total, owed, total: s.total + owed, types, people };
+  const property = s.byType.property || 0;
+  const types = SOURCE_TYPES.filter((t) => t.id !== 'property').map((t) => ({ ...t, value: s.byType[t.id] || 0 })).filter((t) => t.value > 0);
+  const properties = sources.filter((x) => !isCash(x)).sort((a, b) => b.value - a.value);
+  return { inHand: s.total - property, property, properties, owed, total: s.total + owed, types, people };
 }

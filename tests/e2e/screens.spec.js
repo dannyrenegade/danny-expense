@@ -49,6 +49,7 @@ function sampleData() {
       { id: 's3', name: 'USDT', type: 'crypto', platform: 'Binance', value: 280000, note: '~1000 USDT', updatedOn: daysAgo(1) },
       { id: 's4', name: 'Cash at home', type: 'cash', platform: '', value: 15000, note: '', updatedOn: daysAgo(5) },
       { id: 's5', name: 'Umrah fund', type: 'goal', platform: 'Meezan Bank', value: 120000, note: 'Target 600k', updatedOn: daysAgo(10) },
+      { id: 's6', name: 'Plot in Bahria', type: 'property', platform: 'Plot 214, Sector C, Bahria Town, Lahore', value: 4500000, note: '', updatedOn: daysAgo(20) },
     ],
     sourceHistory: [
       { id: 'h1', sourceId: 's3', value: 240000, date: daysAgo(60), note: '' },
@@ -104,6 +105,7 @@ const SCREENS = [
   ['13-about', '#/about'],
   ['14-sort-with-ai', '#/ai'],
   ['15-total-assets', '#/assets'],
+  ['16-property', '#/savings/s6'],
 ];
 
 for (const scheme of ['light', 'dark']) {
@@ -141,6 +143,10 @@ for (const scheme of ['light', 'dark']) {
     await page.waitForTimeout(350);
     await checkLayout(page, 'add source sheet');
     await page.screenshot({ path: `${dir}/22-sheet-add-source.png` });
+    await page.getByRole('radio', { name: 'Property' }).click();
+    await page.getByLabel('Address').fill('House 12, Street 4, DHA Phase 6, Lahore');
+    await checkLayout(page, 'add property sheet');
+    await page.screenshot({ path: `${dir}/24-sheet-add-property.png` });
     await page.keyboard.press('Escape');
 
     await page.goto('./#/backup');

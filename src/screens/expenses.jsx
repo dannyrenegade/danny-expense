@@ -31,7 +31,7 @@ const overdrawn = (err) => `${err.message}. Pick another account or "Don't chang
 const PAID_HINT = (accounts, id) => `Comes out of ${accounts.find((a) => a.id === id)?.name}.`;
 
 function DayExpenses({ tabs, onClose }) {
-  const { categories, sources: accounts, meta, reload } = useData();
+  const { categories, accounts, meta, reload } = useData();
   const [from, setFrom] = useState(defaultAccount(accounts, meta.lastPaidFrom));
   const cats = categories.filter((c) => c.id !== 'unsorted');
   const [date, setDate] = useState(todayISO());
@@ -104,7 +104,7 @@ function DayExpenses({ tabs, onClose }) {
 }
 
 function OneExpense({ expense, onClose, tabs }) {
-  const { categories, sources: accounts, meta, reload } = useData();
+  const { categories, accounts, meta, reload } = useData();
   const [from, setFrom] = useState(defaultAccount(accounts, meta.lastPaidFrom));
   const fallbackCat = categories.find((c) => c.id === meta.lastCategory)
     ? meta.lastCategory

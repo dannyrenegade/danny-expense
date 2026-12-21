@@ -8,7 +8,7 @@ import { href, go } from '../router.js';
 const personPath = (name) => '/lent/' + encodeURIComponent(name.trim().toLowerCase());
 
 function LoanSheet({ loan, person = '', onClose }) {
-  const { loans, repayments, sources: accounts, meta, reload } = useData();
+  const { loans, repayments, accounts, meta, reload } = useData();
   const [from, setFrom] = useState(defaultAccount(accounts, meta.lastLendFrom));
   const [name, setName] = useState(loan?.person || person);
   const [amount, setAmount] = useState(loan ? groupDigits(loan.amount) : '');
@@ -79,7 +79,7 @@ function LoanSheet({ loan, person = '', onClose }) {
 }
 
 function RepaymentSheet({ loan, repayment, onClose }) {
-  const { repayments, sources: accounts, meta, reload } = useData();
+  const { repayments, accounts, meta, reload } = useData();
   const [into, setInto] = useState(defaultAccount(accounts, meta.lastRepayInto));
   const others = repayments.filter((r) => r.id !== repayment?.id);
   const owedBefore = loanSummary(loan, others).owed;

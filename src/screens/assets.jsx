@@ -18,13 +18,16 @@ export function Assets() {
         <p class="label">Everything you own</p>
         <p class="big" data-testid="assets-total"><Money n={a.total} /></p>
         {a.total > 0 && (
-          <div class="split-bar" role="img" aria-label={`${pct(a.inHand)}% in hand, ${pct(a.owed)}% owed to you`}>
+          <div class="split-bar" role="img" aria-label={`${pct(a.inHand)}% in hand, ${a.property ? pct(a.property) + '% property, ' : ''}${pct(a.owed)}% owed to you`}>
             <span class="in-hand" style={{ width: pct(a.inHand) + '%' }} />
+            {a.property > 0 && <span class="property" style={{ width: pct(a.property) + '%' }} />}
             <span class="owed" style={{ width: pct(a.owed) + '%' }} />
           </div>
         )}
         <p class="muted">
-          <span class="dot in-hand" /> In hand {formatPKR(a.inHand)} · <span class="dot owed" /> Owed to you {formatPKR(a.owed)}
+          <span class="nowrap"><span class="dot in-hand" /> In hand {formatPKR(a.inHand)}</span>
+          {a.property > 0 && <> · <span class="nowrap"><span class="dot property" /> Property {formatPKR(a.property)}</span></>}
+          {' · '}<span class="nowrap"><span class="dot owed" /> Owed to you {formatPKR(a.owed)}</span>
         </p>
       </section>
 
@@ -43,6 +46,23 @@ export function Assets() {
         </div>
       </section>
 
+      {a.properties.length > 0 && (
+        <section class="group">
+          <h3 class="group-head"><span>Property</span><Money n={a.property} /></h3>
+          <div class="list">
+            {a.properties.map((p) => (
+              <a class="row" href={href('/savings/' + p.id)} key={p.id}>
+                <span class="row-main">
+                  <span class="row-title">{p.name}</span>
+                  {p.platform && <span class="row-sub">{p.platform}</span>}
+                </span>
+                <Money n={p.value} class="row-amount" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section class="group">
         <h3 class="group-head"><span>Owed to you (not in hand yet)</span><Money n={a.owed} /></h3>
         <div class="list">
@@ -55,7 +75,7 @@ export function Assets() {
           {a.people.length === 0 && <p class="row muted">Nobody owes you money.</p>}
         </div>
       </section>
-      <p class="footnote">Savings is money in your bank and wallets. Money you lent is counted here, but not in Savings, until it is paid back.</p>
+      <p class="footnote">Savings is money in your bank and wallets. Property counts at the worth you last entered. Money you lent is counted here, but not in Savings, until it is paid back.</p>
     </>
   );
 }

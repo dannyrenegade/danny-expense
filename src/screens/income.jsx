@@ -6,7 +6,7 @@ import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, Bar, AccountP
 import { href } from '../router.js';
 
 function IncomeSheet({ entry, month, onClose }) {
-  const { income, sources: accounts, meta, reload } = useData();
+  const { income, accounts, meta, reload } = useData();
   const [into, setInto] = useState(defaultAccount(accounts, meta.lastIncomeInto));
   const [amount, setAmount] = useState(entry ? groupDigits(entry.amount) : '');
   const [m, setM] = useState(entry?.month || month || thisMonth());

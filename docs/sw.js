@@ -1,9 +1,9 @@
 /* Service worker for Danny Expense. Generated at build time from src/sw-template.js. */
-const VERSION = "1.0.0+202612210546";
+const VERSION = "1.0.0+202612211102";
 const FILES = [
   "./",
-  "./assets/index-B2f-VxOI.js",
-  "./assets/index-CiuEymPt.css",
+  "./assets/index-YxZph9xV.js",
+  "./assets/index-0SwJ9mxb.css",
   "./index.html",
   "./apple-touch-icon.png",
   "./icon-192.png",
