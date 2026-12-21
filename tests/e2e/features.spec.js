@@ -208,19 +208,38 @@ test('Total assets = savings in hand + owed to you; income can go straight into 
   await page.getByRole('button', { name: 'Lend' }).click();
   const lend = page.getByRole('dialog', { name: 'Lend money' });
   await lend.getByLabel('Person').fill('Ali');
+  await lend.getByLabel('Amount').fill('25000');
+  // Can't take more than the account holds.
+  await expect(lend.getByRole('radio', { name: 'Meezan' })).toHaveAttribute('aria-checked', 'true');
+  await lend.getByRole('button', { name: 'Save' }).click();
+  await expect(lend.getByRole('alert')).toContainText('Meezan only has Rs 20,000');
   await lend.getByLabel('Amount').fill('5000');
   await lend.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('person-owed')).toHaveText('Rs 5,000');
 
-  // Lending does not change Savings; Total assets counts both.
+  // Lending moves money out of Savings into "owed to you": Total assets stays the same.
   await tab(page, 'Savings').click();
-  await expect(page.getByTestId('savings-total')).toHaveText('Rs 20,000');
+  await expect(page.getByTestId('savings-total')).toHaveText('Rs 15,000');
   await tab(page, 'Home').click();
-  await expect(page.getByTestId('assets-tile')).toContainText('Rs 25,000');
+  await expect(page.getByTestId('assets-tile')).toContainText('Rs 20,000');
   await page.getByTestId('assets-tile').click();
-  await expect(page.getByTestId('assets-total')).toHaveText('Rs 25,000');
-  await expect(page.getByRole('link', { name: /Bank account\s*Rs 20,000/ })).toBeVisible();
+  await expect(page.getByTestId('assets-total')).toHaveText('Rs 20,000');
+  await expect(page.getByRole('link', { name: /Bank account\s*Rs 15,000/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Ali\s*Rs 5,000/ })).toBeVisible();
+
+  // Ali pays back 2,000 into Meezan: Savings up, owed down, total unchanged.
+  await page.getByRole('link', { name: /Ali\s*Rs 5,000/ }).click();
+  await page.getByRole('button', { name: 'Record repayment' }).click();
+  const rep = page.getByRole('dialog', { name: 'Ali paid back' });
+  await rep.getByLabel('Amount returned').fill('2000');
+  await expect(rep.getByRole('radio', { name: 'Meezan' })).toHaveAttribute('aria-checked', 'true');
+  await rep.getByRole('button', { name: 'Save' }).click();
+  await expect(rep).toBeHidden();
+  await expect(page.getByTestId('person-owed')).toHaveText('Rs 3,000');
+  await tab(page, 'Savings').click();
+  await expect(page.getByTestId('savings-total')).toHaveText('Rs 17,000');
+  await tab(page, 'Home').click();
+  await expect(page.getByTestId('assets-tile')).toContainText('Rs 20,000');
 
   // Income added into Meezan raises Savings and Total assets.
   await tab(page, 'More').click();
@@ -232,20 +251,22 @@ test('Total assets = savings in hand + owed to you; income can go straight into 
   await inc.getByRole('button', { name: 'Save' }).click();
   await expect(inc).toBeHidden();
   await tab(page, 'Savings').click();
-  await expect(page.getByTestId('savings-total')).toHaveText('Rs 70,000');
+  await expect(page.getByTestId('savings-total')).toHaveText('Rs 67,000');
   await page.getByRole('link', { name: /Meezan/ }).click();
   await expect(page.getByText('+50000 income (Salary)')).toBeVisible();
+  await expect(page.getByText('Ali paid back')).toBeVisible();
+  await expect(page.getByText('Lent to Ali')).toBeVisible();
   await tab(page, 'Home').click();
-  await expect(page.getByTestId('assets-tile')).toContainText('Rs 75,000');
+  await expect(page.getByTestId('assets-tile')).toContainText('Rs 70,000');
 
-  // "Don't add" leaves Savings alone, and is remembered.
+  // "Don't change" leaves Savings alone, and is remembered.
   await tab(page, 'More').click();
   await page.getByRole('link', { name: /Income/ }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await inc.getByLabel('Amount').fill('1000');
-  await inc.getByRole('radio', { name: "Don't add" }).click();
+  await inc.getByRole('radio', { name: "Don't change" }).click();
   await inc.getByRole('button', { name: 'Save' }).click();
   await expect(inc).toBeHidden();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(inc.getByRole('radio', { name: "Don't add" })).toHaveAttribute('aria-checked', 'true');
+  await expect(inc.getByRole('radio', { name: "Don't change" })).toHaveAttribute('aria-checked', 'true');
 });

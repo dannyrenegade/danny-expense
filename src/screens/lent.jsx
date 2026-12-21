@@ -2,13 +2,14 @@ import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { useData } from '../data.jsx';
 import { parseAmount, groupDigits, todayISO, formatPKR, loanSummary, personTotals, totalOwed, samePerson, dayLabel } from '../logic.js';
-import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, Bar, ask, toast, Icon } from '../ui.jsx';
+import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, Bar, AccountPicker, defaultAccount, ask, toast, Icon } from '../ui.jsx';
 import { href, go } from '../router.js';
 
 const personPath = (name) => '/lent/' + encodeURIComponent(name.trim().toLowerCase());
 
 function LoanSheet({ loan, person = '', onClose }) {
-  const { loans, repayments, reload } = useData();
+  const { loans, repayments, sources: accounts, meta, reload } = useData();
+  const [from, setFrom] = useState(defaultAccount(accounts, meta.lastLendFrom));
   const [name, setName] = useState(loan?.person || person);
   const [amount, setAmount] = useState(loan ? groupDigits(loan.amount) : '');
   const [date, setDate] = useState(loan?.date || todayISO());
@@ -30,9 +31,15 @@ function LoanSheet({ loan, person = '', onClose }) {
     // Keep one spelling per person so their loans group together.
     const existing = names.find((x) => samePerson(x, name));
     const rec = { id: loan?.id || db.uid(), person: existing || name.trim(), amount: n, date, note: note.trim() };
-    await db.put('loans', rec);
+    const acc = !loan && from ? accounts.find((a) => a.id === from) : null;
+    try {
+      await db.saveWithMove('loans', rec, acc && { sourceId: acc.id, delta: -n, date: todayISO(), note: `Lent to ${rec.person}` });
+    } catch (err) {
+      return setError({ amount: `${err.message}. Pick another account or "Don't change".` });
+    }
+    if (!loan) await db.setMeta('lastLendFrom', from || '');
     await reload();
-    toast(loan ? 'Loan updated' : `Lent ${formatPKR(n)} to ${rec.person}`);
+    toast(loan ? 'Loan updated' : `Lent ${formatPKR(n)} to ${rec.person}${acc ? ` · taken from ${acc.name}` : ''}`);
     onClose(rec);
   }
 
@@ -64,6 +71,7 @@ function LoanSheet({ loan, person = '', onClose }) {
             <input id="loan-note" type="text" value={note} placeholder="Optional" maxLength={120} onInput={(e) => setNote(e.currentTarget.value)} />
           </Field>
         </div>
+        {!loan && <AccountPicker accounts={accounts} value={from} onChange={(v) => { setFrom(v); setError({}); }} label="Taken from savings" hintOn="The amount is taken out of this account in Savings. It still counts in Total assets as owed to you." />}
         <SaveBar onDelete={loan ? remove : null} />
       </form>
     </Sheet>
@@ -71,7 +79,8 @@ function LoanSheet({ loan, person = '', onClose }) {
 }
 
 function RepaymentSheet({ loan, repayment, onClose }) {
-  const { repayments, reload } = useData();
+  const { repayments, sources: accounts, meta, reload } = useData();
+  const [into, setInto] = useState(defaultAccount(accounts, meta.lastRepayInto));
   const others = repayments.filter((r) => r.id !== repayment?.id);
   const owedBefore = loanSummary(loan, others).owed;
   const [amount, setAmount] = useState(repayment ? groupDigits(repayment.amount) : '');
@@ -84,10 +93,13 @@ function RepaymentSheet({ loan, repayment, onClose }) {
     const n = parseAmount(amount);
     if (!n) return setError('Enter the amount returned.');
     if (n > owedBefore) return setError(`That is more than is owed (${formatPKR(owedBefore)}).`);
-    await db.put('repayments', { id: repayment?.id || db.uid(), loanId: loan.id, amount: n, date, note: note.trim() });
+    const acc = !repayment && into ? accounts.find((a) => a.id === into) : null;
+    await db.saveWithMove('repayments', { id: repayment?.id || db.uid(), loanId: loan.id, amount: n, date, note: note.trim() },
+      acc && { sourceId: acc.id, delta: n, date: todayISO(), note: `${loan.person} paid back` });
+    if (!repayment) await db.setMeta('lastRepayInto', into || '');
     await reload();
     const left = owedBefore - n;
-    toast(left === 0 ? `${loan.person} has paid it all back` : `${formatPKR(left)} still owed`);
+    toast((left === 0 ? `${loan.person} has paid it all back` : `${formatPKR(left)} still owed`) + (acc ? ` · added to ${acc.name}` : ''));
     onClose();
   }
 
@@ -114,6 +126,7 @@ function RepaymentSheet({ loan, repayment, onClose }) {
         <Field label="Note" id="rep-note">
           <input id="rep-note" type="text" value={note} placeholder="Optional" maxLength={200} onInput={(e) => setNote(e.currentTarget.value)} />
         </Field>
+        {!repayment && <AccountPicker accounts={accounts} value={into} onChange={setInto} label="Add to savings" hintOn="The amount is added to this account in Savings, so Total assets stays the same." />}
         <SaveBar onDelete={repayment ? remove : null} />
       </form>
     </Sheet>

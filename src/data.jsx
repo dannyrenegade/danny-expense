@@ -35,6 +35,8 @@ export function DataProvider({ children }) {
       addMode: await db.getMeta('addMode'),
       lastIncomeSource: await db.getMeta('lastIncomeSource'),
       lastIncomeInto: await db.getMeta('lastIncomeInto'),
+      lastLendFrom: await db.getMeta('lastLendFrom'),
+      lastRepayInto: await db.getMeta('lastRepayInto'),
       aiReview: await db.getMeta('aiReview'),
       aiUndo: await db.getMeta('aiUndo'),
     };

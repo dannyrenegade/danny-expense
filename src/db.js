@@ -88,21 +88,28 @@ export async function saveSource(source, prevValue, historyNote = '') {
   await tx.done;
 }
 
-// Records income and, when a savings source is picked, adds it to that source's value
-// with a history point, all in one transaction.
-export async function addIncome(rec, sourceId, date) {
+// Saves a record and, when a savings source is picked, moves money in or out of it
+// (delta > 0 adds, < 0 takes) with a history point, all in one transaction.
+// A source can't go below zero: the whole save is refused instead.
+export async function saveWithMove(store, rec, move) {
   const db = await getDB();
-  const tx = db.transaction(['income', 'sources', 'sourceHistory'], 'readwrite');
-  tx.objectStore('income').put(rec);
-  if (sourceId) {
-    const src = await tx.objectStore('sources').get(sourceId);
-    if (!src) throw new Error('Savings source not found');
-    const value = src.value + rec.amount;
-    tx.objectStore('sources').put({ ...src, value, updatedOn: date });
-    tx.objectStore('sourceHistory').put({ id: uid(), sourceId, value, date, note: `+${rec.amount} income${rec.source ? ' (' + rec.source + ')' : ''}` });
+  const tx = db.transaction([store, 'sources', 'sourceHistory'], 'readwrite');
+  const fail = (msg) => { tx.done.catch(() => {}); tx.abort(); throw new Error(msg); };
+  if (move?.sourceId) {
+    const src = await tx.objectStore('sources').get(move.sourceId);
+    if (!src) fail('Savings source not found');
+    const value = src.value + move.delta;
+    if (value < 0) fail(`${src.name} only has ${'Rs ' + src.value.toLocaleString('en-US')}`);
+    tx.objectStore('sources').put({ ...src, value, updatedOn: move.date });
+    tx.objectStore('sourceHistory').put({ id: uid(), sourceId: src.id, value, date: move.date, note: move.note || '' });
   }
+  tx.objectStore(store).put(rec);
   await tx.done;
 }
+
+export const addIncome = (rec, sourceId, date) => saveWithMove('income', rec, sourceId && {
+  sourceId, delta: rec.amount, date, note: `+${rec.amount} income${rec.source ? ' (' + rec.source + ')' : ''}`,
+});
 
 export async function deleteWithChildren(store, id, childStore, indexName) {
   const db = await getDB();

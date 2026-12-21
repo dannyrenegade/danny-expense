@@ -86,3 +86,22 @@ describe('addIncome', () => {
     expect((await db.get('sources', 'acc')).value).toBe(51000);
   });
 });
+
+describe('saveWithMove', () => {
+  it('repayment adds to an account, lending takes from it, and an overdraw saves nothing', async () => {
+    const db = await import('../../src/db.js');
+    await db.put('sources', { id: 'wal', name: 'JazzCash', type: 'cash', platform: '', value: 3000, note: '', updatedOn: '2026-12-01' });
+    await db.saveWithMove('loans', { id: 'L1', person: 'Ali', amount: 2000, date: '2026-12-21', note: '' },
+      { sourceId: 'wal', delta: -2000, date: '2026-12-21', note: 'Lent to Ali' });
+    expect((await db.get('sources', 'wal')).value).toBe(1000);
+    await db.saveWithMove('repayments', { id: 'R1', loanId: 'L1', amount: 500, date: '2026-12-21', note: '' },
+      { sourceId: 'wal', delta: 500, date: '2026-12-21', note: 'Ali paid back' });
+    expect((await db.get('sources', 'wal')).value).toBe(1500);
+    await expect(db.saveWithMove('loans', { id: 'L2', person: 'Sara', amount: 9000, date: '2026-12-21', note: '' },
+      { sourceId: 'wal', delta: -9000, date: '2026-12-21' })).rejects.toThrow(/only has/);
+    expect(await db.get('loans', 'L2')).toBeUndefined();
+    expect((await db.get('sources', 'wal')).value).toBe(1500);
+    const notes = (await db.all('sourceHistory')).filter((h) => h.sourceId === 'wal').map((h) => h.note);
+    expect(notes).toEqual(['Lent to Ali', 'Ali paid back']);
+  });
+});

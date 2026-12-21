@@ -220,3 +220,23 @@ export function ToastHost() {
   }, [t]);
   return t ? <div class="toast" role="status" key={t.key}>{t.text}</div> : null;
 }
+
+// Which savings account money goes into or comes out of. value null = "Don't change savings".
+export const defaultAccount = (accounts, last) =>
+  last === '' ? null : accounts.some((a) => a.id === last) ? last : (accounts[0]?.id || null);
+
+export function AccountPicker({ accounts, value, onChange, label, hintOn, hintOff = 'Savings stays as it is.' }) {
+  if (!accounts.length) return null;
+  return (
+    <div class="field">
+      <span class="label">{label}</span>
+      <div class="chips" role="radiogroup" aria-label={label}>
+        {accounts.map((a) => (
+          <button type="button" role="radio" aria-checked={value === a.id} class={'chip' + (value === a.id ? ' on' : '')} onClick={() => onChange(a.id)}>{a.name}</button>
+        ))}
+        <button type="button" role="radio" aria-checked={!value} class={'chip' + (!value ? ' on' : '')} onClick={() => onChange(null)}>Don't change</button>
+      </div>
+      <p class="hint">{value ? hintOn : hintOff}</p>
+    </div>
+  );
+}
