@@ -104,4 +104,18 @@ describe('saveWithMove', () => {
     const notes = (await db.all('sourceHistory')).filter((h) => h.sourceId === 'wal').map((h) => h.note);
     expect(notes).toEqual(['Lent to Ali', 'Ali paid back']);
   });
+  it('a whole day of expenses comes out of one account in one step', async () => {
+    const db = await import('../../src/db.js');
+    await db.put('sources', { id: 'hbl', name: 'HBL', type: 'bank', platform: '', value: 5000, note: '', updatedOn: '2026-12-01' });
+    const day = [
+      { id: 'E1', amount: 500, categoryId: 'food', note: '', date: '2026-12-21' },
+      { id: 'E2', amount: 1000, categoryId: 'transport', note: '', date: '2026-12-21' },
+    ];
+    await db.saveWithMove('expenses', day, { sourceId: 'hbl', delta: -1500, date: '2026-12-21', note: 'Spent: today' });
+    expect((await db.get('sources', 'hbl')).value).toBe(3500);
+    expect(await db.get('expenses', 'E2')).toBeTruthy();
+    await expect(db.saveWithMove('expenses', [{ id: 'E3', amount: 9000, categoryId: 'food', note: '', date: '2026-12-21' }],
+      { sourceId: 'hbl', delta: -9000, date: '2026-12-21' })).rejects.toThrow(/HBL only has Rs 3,500/);
+    expect(await db.get('expenses', 'E3')).toBeUndefined();
+  });
 });

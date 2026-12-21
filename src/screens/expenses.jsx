@@ -5,7 +5,7 @@ import {
   parseAmount, groupDigits, todayISO, thisMonth, expensesInMonth, dayLabel, formatPKR,
   totalsByCategory, dailyAverage, monthLabel, planDayEntries,
 } from '../logic.js';
-import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, MonthSwitcher, Segmented, ask, toast, Icon } from '../ui.jsx';
+import { Header, Sheet, Field, AmountInput, SaveBar, Money, Empty, MonthSwitcher, Segmented, AccountPicker, defaultAccount, ask, toast, Icon } from '../ui.jsx';
 import { href } from '../router.js';
 
 const MODES = [{ id: 'one', label: 'One expense' }, { id: 'day', label: 'Whole day' }];
@@ -20,8 +20,19 @@ export function ExpenseSheet({ expense, onClose }) {
   return mode === 'day' ? <DayExpenses tabs={tabs} onClose={onClose} /> : <OneExpense tabs={tabs} onClose={onClose} />;
 }
 
+// Takes the money out of the chosen savings account. Refuses to make it negative.
+async function payFrom(accounts, from, records, total, label) {
+  const acc = from ? accounts.find((a) => a.id === from) : null;
+  await db.saveWithMove('expenses', records, acc && { sourceId: acc.id, delta: -total, date: todayISO(), note: `Spent: ${label}` });
+  await db.setMeta('lastPaidFrom', from || '');
+  return acc;
+}
+const overdrawn = (err) => `${err.message}. Pick another account or "Don't change".`;
+const PAID_HINT = (accounts, id) => `Comes out of ${accounts.find((a) => a.id === id)?.name}.`;
+
 function DayExpenses({ tabs, onClose }) {
-  const { categories, reload } = useData();
+  const { categories, sources: accounts, meta, reload } = useData();
+  const [from, setFrom] = useState(defaultAccount(accounts, meta.lastPaidFrom));
   const cats = categories.filter((c) => c.id !== 'unsorted');
   const [date, setDate] = useState(todayISO());
   const [total, setTotal] = useState('');
@@ -40,9 +51,11 @@ function DayExpenses({ tabs, onClose }) {
       parts: cats.map((c) => ({ categoryId: c.id, amount: amounts[c.id], note: notes[c.id] })),
     });
     if (!plan.ok) return setError(plan.error);
-    await db.putMany('expenses', plan.records);
+    let acc;
+    try { acc = await payFrom(accounts, from, plan.records, plan.total, dayLabel(date).toLowerCase()); }
+    catch (err) { return setError(overdrawn(err)); }
     await reload();
-    toast(`Added ${formatPKR(plan.total)} for ${dayLabel(date).toLowerCase()} · ${plan.records.length} ${plan.records.length === 1 ? 'entry' : 'entries'}`);
+    toast(`Added ${formatPKR(plan.total)} for ${dayLabel(date).toLowerCase()} · ${plan.records.length} ${plan.records.length === 1 ? 'entry' : 'entries'}${acc ? ` · from ${acc.name}` : ''}`);
     onClose();
   }
 
@@ -81,6 +94,8 @@ function DayExpenses({ tabs, onClose }) {
             </div>
           ))}
         </div>
+        <AccountPicker accounts={accounts} value={from} onChange={(v) => { setFrom(v); setError(null); }} label="Paid from savings"
+          hintOn={PAID_HINT(accounts, from)} />
         {error && <p class="error" role="alert">{error}</p>}
         <SaveBar label={`Save ${formatPKR(divided + Math.max(left, 0))}`} />
       </form>
@@ -89,7 +104,8 @@ function DayExpenses({ tabs, onClose }) {
 }
 
 function OneExpense({ expense, onClose, tabs }) {
-  const { categories, meta, reload } = useData();
+  const { categories, sources: accounts, meta, reload } = useData();
+  const [from, setFrom] = useState(defaultAccount(accounts, meta.lastPaidFrom));
   const fallbackCat = categories.find((c) => c.id === meta.lastCategory)
     ? meta.lastCategory
     : (categories.find((c) => c.id !== 'unsorted') || categories[0])?.id;
@@ -105,10 +121,16 @@ function OneExpense({ expense, onClose, tabs }) {
     if (!n) return setError('Enter an amount in whole rupees.');
     if (!categoryId) return setError('Add a category first (More → Categories).');
     const rec = { id: expense?.id || db.uid(), amount: n, categoryId, note: note.trim(), date: date || todayISO() };
-    await db.put('expenses', rec);
+    let acc = null;
+    // Editing an expense never touches savings again: change the account in Savings if needed.
+    if (expense) await db.put('expenses', rec);
+    else {
+      try { acc = await payFrom(accounts, from, rec, n, categoryName(categories, categoryId)); }
+      catch (err) { return setError(overdrawn(err)); }
+    }
     await db.setMeta('lastCategory', categoryId);
     await reload();
-    toast(`${expense ? 'Updated' : 'Added'} ${formatPKR(n)} · ${categoryName(categories, categoryId)}`);
+    toast(`${expense ? 'Updated' : 'Added'} ${formatPKR(n)} · ${categoryName(categories, categoryId)}${acc ? ` · from ${acc.name}` : ''}`);
     onClose();
   }
 
@@ -146,6 +168,8 @@ function OneExpense({ expense, onClose, tabs }) {
             <input id="exp-note" type="text" value={note} placeholder="Optional" maxLength={200} onInput={(e) => setNote(e.currentTarget.value)} />
           </Field>
         </div>
+        {!expense && <AccountPicker accounts={accounts} value={from} onChange={(v) => { setFrom(v); setError(null); }} label="Paid from savings"
+          hintOn={PAID_HINT(accounts, from)} />}
         <SaveBar onDelete={expense ? remove : null} />
       </form>
     </Sheet>

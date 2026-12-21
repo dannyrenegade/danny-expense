@@ -270,3 +270,41 @@ test('Total assets = savings in hand + owed to you; income can go straight into 
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(inc.getByRole('radio', { name: "Don't change" })).toHaveAttribute('aria-checked', 'true');
 });
+
+test('spending comes out of savings, and an overdraw is refused', async ({ page }) => {
+  await tab(page, 'Savings').click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const s = page.getByRole('dialog', { name: 'Add savings source' });
+  await s.getByLabel('Name').fill('Wallet');
+  await s.getByLabel('Current value').fill('3000');
+  await s.getByRole('button', { name: 'Save' }).click();
+  await expect(s).toBeHidden();
+
+  // One expense of 1,000 from Wallet.
+  await tab(page, 'Home').click();
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add expense' });
+  await sheet.getByRole('radio', { name: 'One expense' }).click();
+  await sheet.getByLabel('Amount').fill('1000');
+  await expect(sheet.getByRole('radio', { name: 'Wallet' })).toHaveAttribute('aria-checked', 'true');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('assets-tile')).toContainText('Rs 2,000');
+
+  // A whole day of 5,000 is more than Wallet holds: refused, nothing saved.
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await sheet.getByRole('radio', { name: 'Whole day' }).click();
+  await sheet.getByLabel('Food amount').fill('5000');
+  await sheet.getByRole('button', { name: /^Save/ }).click();
+  await expect(sheet.getByRole('alert')).toContainText('Wallet only has Rs 2,000');
+  await sheet.getByLabel('Food amount').fill('1500');
+  await sheet.getByRole('button', { name: 'Save Rs 1,500' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('month-spent')).toHaveText('Rs 2,500');
+
+  await tab(page, 'Savings').click();
+  await expect(page.getByTestId('savings-total')).toHaveText('Rs 500');
+  await page.getByRole('link', { name: /Wallet/ }).click();
+  await expect(page.getByText(/Spent: Food/)).toBeVisible();
+  await expect(page.getByText(/Spent: today/)).toBeVisible();
+});

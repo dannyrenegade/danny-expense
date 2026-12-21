@@ -91,6 +91,7 @@ export async function saveSource(source, prevValue, historyNote = '') {
 // Saves a record and, when a savings source is picked, moves money in or out of it
 // (delta > 0 adds, < 0 takes) with a history point, all in one transaction.
 // A source can't go below zero: the whole save is refused instead.
+// rec may be one record or an array (a whole day's expenses), saved with one money move.
 export async function saveWithMove(store, rec, move) {
   const db = await getDB();
   const tx = db.transaction([store, 'sources', 'sourceHistory'], 'readwrite');
@@ -103,7 +104,7 @@ export async function saveWithMove(store, rec, move) {
     tx.objectStore('sources').put({ ...src, value, updatedOn: move.date });
     tx.objectStore('sourceHistory').put({ id: uid(), sourceId: src.id, value, date: move.date, note: move.note || '' });
   }
-  tx.objectStore(store).put(rec);
+  for (const r of Array.isArray(rec) ? rec : [rec]) tx.objectStore(store).put(r);
   await tx.done;
 }
 
